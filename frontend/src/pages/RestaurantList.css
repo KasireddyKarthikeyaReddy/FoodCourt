@@ -1,0 +1,66 @@
+.rl-page { min-height: 100vh; }
+
+.rl-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 40px 0 32px;
+}
+.rl-header-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.rl-header h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin-bottom: 8px; }
+.rl-header p { color: var(--text-secondary); }
+
+.rl-body { padding-top: 36px; padding-bottom: 80px; display: flex; flex-direction: column; gap: 28px; }
+
+/* Search */
+.search-wrap { display: flex; align-items: center; gap: 12px; }
+.search-input-wrap {
+  position: relative; flex: 1;
+  max-width: 640px;
+}
+.search-icon {
+  position: absolute; left: 16px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted); font-size: 1.1rem;
+}
+.search-input {
+  width: 100%;
+  padding: 14px 48px 14px 48px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font-size: 1rem;
+  transition: var(--transition);
+}
+.search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+.search-input::placeholder { color: var(--text-muted); }
+.search-clear {
+  position: absolute; right: 14px; top: 50%;
+  transform: translateY(-50%);
+  background: none; color: var(--text-muted);
+  font-size: 1rem; padding: 4px;
+  border: none;
+}
+.search-clear:hover { color: var(--primary); }
+
+/* Filter dot */
+.filter-dot {
+  width: 8px; height: 8px;
+  background: var(--primary);
+  border-radius: 50%;
+}
+
+/* Cuisine pills */
+.cuisine-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Filter panel */
+.filter-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+.filter-row { display: flex; gap: 40px; flex-wrap: wrap; }
+.filter-group { display: flex; flex-direction: column; gap: 12px; }
+.filter-label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+.filter-options { display: flex; flex-wrap: wrap; gap: 8px; }

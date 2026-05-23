@@ -1,0 +1,320 @@
+/* ============================================================
+   REGISTER — OTP Flow Specific Styles
+   ============================================================ */
+
+/* ── Step Progress Bar ── */
+.reg-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 24px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.reg-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  position: relative;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition: color 0.3s;
+}
+
+.reg-step::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 16px);
+  right: calc(-50% + 16px);
+  height: 2px;
+  background: var(--border);
+  transition: background 0.4s;
+  z-index: 0;
+}
+.reg-step:last-child::after { display: none; }
+.reg-step.done::after { background: var(--primary); }
+
+.reg-step-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--bg-secondary);
+  position: relative;
+  z-index: 1;
+  transition: all 0.3s;
+}
+
+.reg-step.active { color: var(--text-primary); }
+.reg-step.active .reg-step-num {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(255, 107, 53, 0.1);
+  box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.12);
+}
+
+.reg-step.done { color: var(--primary); }
+.reg-step.done .reg-step-num {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+/* ── OTP Auth Card variant ── */
+.auth-card--otp {
+  max-width: 420px;
+}
+
+/* ── Back button ── */
+.otp-back-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: 20px;
+  transition: color 0.2s;
+  align-self: flex-start;
+}
+.otp-back-btn:hover { color: var(--text-primary); }
+
+/* ── OTP Header ── */
+.otp-header { text-align: center; margin-bottom: 28px; }
+
+.otp-icon-wrap {
+  font-size: 2.8rem;
+  margin-bottom: 12px;
+  animation: float 3s ease-in-out infinite;
+  display: block;
+}
+
+.otp-email {
+  color: var(--primary);
+  display: inline-block;
+  margin-top: 4px;
+}
+
+/* ── 6-Box OTP Input ── */
+.otp-inputs {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 24px 0;
+}
+
+.otp-box {
+  width: 50px;
+  height: 58px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-align: center;
+  font-family: var(--font-display);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s, transform 0.15s;
+  outline: none;
+  caret-color: var(--primary);
+  -webkit-user-select: none;
+}
+
+.otp-box:focus {
+  border-color: var(--primary);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.15);
+  transform: translateY(-2px);
+}
+
+.otp-box--filled {
+  border-color: rgba(255, 107, 53, 0.5);
+  background: rgba(255, 107, 53, 0.05);
+  color: var(--primary);
+}
+
+.otp-box--error {
+  border-color: var(--error);
+  background: rgba(239, 71, 111, 0.06);
+  animation: shake 0.4s cubic-bezier(.36,.07,.19,.97);
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%       { transform: translateX(-6px); }
+  40%       { transform: translateX(6px); }
+  60%       { transform: translateX(-4px); }
+  80%       { transform: translateX(4px); }
+}
+
+/* ── OTP Error message ── */
+.otp-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(239, 71, 111, 0.08);
+  border: 1px solid rgba(239, 71, 111, 0.2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: var(--error);
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 16px;
+  animation: slideDown 0.2s ease;
+}
+
+/* ── Verify button ── */
+.otp-verify-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+/* ── Resend section ── */
+.otp-resend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+.otp-resend-btn {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  transition: opacity 0.2s;
+}
+.otp-resend-btn.disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.otp-resend-btn:not(.disabled):hover { opacity: 0.8; text-decoration: underline; }
+
+.spin { animation: spin 1s linear infinite; }
+
+/* ── Expiry note ── */
+.otp-expiry {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ── Success screen ── */
+.otp-success-screen {
+  text-align: center;
+  padding: 20px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.otp-success-icon {
+  font-size: 4rem;
+  animation: scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.otp-success-screen h2 {
+  font-size: 1.6rem;
+  color: var(--accent-green);
+}
+
+.otp-success-screen p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.otp-success-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--border);
+  border-radius: var(--radius-full);
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.otp-success-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--accent-green));
+  border-radius: var(--radius-full);
+  animation: progressFill 1.8s ease forwards;
+}
+
+@keyframes progressFill {
+  from { width: 0%; }
+  to   { width: 100%; }
+}
+
+/* ── Password strength ── */
+.pw-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.pw-bars {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.pw-bar {
+  height: 4px;
+  flex: 1;
+  border-radius: var(--radius-full);
+  transition: background 0.3s ease;
+}
+.pw-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* ── Btn loading spinner ── */
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ── Required asterisk ── */
+.required { color: var(--error); margin-left: 2px; }
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  .otp-inputs { gap: 7px; }
+  .otp-box { width: 42px; height: 50px; font-size: 1.4rem; border-radius: 10px; }
+  .reg-steps { max-width: 280px; }
+}
