@@ -11,13 +11,17 @@ connectDB();
 const app = express();
 
 // Middleware
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (mobile, Postman) or any localhost in dev
-    if (!origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    const allowedOrigins = [
+      'http://localhost:5173',
+      'https://food-court-opal-psi.vercel.app'
+    ];
+
+    if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
+
     callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
