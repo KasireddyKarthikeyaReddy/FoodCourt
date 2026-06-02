@@ -67,9 +67,13 @@ router.post('/send-otp', async (req, res) => {
 
     res.json({ success: true, message: 'OTP sent to your email address. Valid for 5 minutes.' });
   } catch (error) {
-    console.error('send-otp error:', error);
-    res.status(500).json({ success: false, message: 'Failed to send OTP. Please try again.' });
-  }
+  console.error('send-otp error:', error);
+
+  res.status(500).json({
+    success: false,
+    message: error.message
+  });
+}
 });
 
 /* ─────────────────────────────────────────────────────────
