@@ -1,34 +1,59 @@
 import axios from 'axios';
 
-/**
- * Central Axios instance for FoodCourt API.
- *
- * BASE URL RESOLUTION (in priority order):
- *  1. VITE_API_URL  — set via frontend/.env (dev) or frontend/.env.production (prod)
- *  2. /api          — fallback relative path (works when frontend & backend share same origin)
- *
- * WHY NOT hardcode the Render URL here:
- *  The Render free tier spins down after 15 min of inactivity and takes 30-60 s to cold-start.
- *  Hardcoding the production URL in dev means every local request hits the sleeping server,
- *  hangs forever (no timeout configured), and the loading spinner never resets.
- */
+// ── Base URL Resolution ───────────────────────────────────────────────────────
+//
+//  Priority order:
+//  1. VITE_API_URL env variable  — set in Vercel dashboard OR .env.production
+//  2. Render production URL      — hard-coded safety net for production builds
+//  3. localhost:5000/api         — local development fallback
+//
+//  WHY a hard-coded fallback:
+//    Vite bakes env vars at BUILD time. If VITE_API_URL is not set in Vercel's
+//    environment variable dashboard and the .env.production file isn't read,
+//    import.meta.env.VITE_API_URL will be undefined — and the request will hit
+//    the Vercel domain itself (/api → "Route not found: POST /auth/send-otp").
+//    The explicit fallback chain below prevents this.
+
+const RENDER_URL = 'https://foodcourt-55zq.onrender.com/api';
+const LOCAL_URL  = 'http://localhost:5000/api';
+
+// In production builds, import.meta.env.MODE === 'production'
+const resolvedBaseURL = (() => {
+  const fromEnv = import.meta.env.VITE_API_URL;
+
+  if (fromEnv && fromEnv.trim() !== '') {
+    console.log('[API] Base URL from VITE_API_URL:', fromEnv);
+    return fromEnv;
+  }
+
+  // No env var — use mode-based fallback
+  const isProduction = import.meta.env.PROD; // true when built with `vite build`
+  const fallback = isProduction ? RENDER_URL : LOCAL_URL;
+  console.warn(`[API] VITE_API_URL not set — falling back to ${isProduction ? 'RENDER' : 'LOCAL'}: ${fallback}`);
+  return fallback;
+})();
+
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolvedBaseURL,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 60000, // 15-second timeout — prevents infinite "Sending OTP..." hang
+  timeout: 60000, // 60-second timeout — accounts for Render cold-start (up to 50s)
 });
 
-// ── Request interceptor: attach JWT if present ──────────────────────────────
+// ── Request interceptor: attach JWT + log endpoint ───────────────────────────
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('fc_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
+
+    // Debug logging — visible in browser console
+    console.log(`[API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// ── Response interceptor: handle 401 + timeout errors ──────────────────────
+// ── Response interceptor: handle 401 + timeout + network errors ──────────────
 API.interceptors.response.use(
   (res) => res,
   (error) => {
@@ -53,8 +78,10 @@ API.interceptors.response.use(
       };
     }
 
-    // Network error (server completely unreachable)
+    // Network error (server completely unreachable / CORS blocked)
     if (!error.response && error.request) {
+      console.error('[API] Network error — no response received. Possible causes: CORS, server down, wrong URL');
+      console.error('[API] Requested URL:', error.config?.baseURL + error.config?.url);
       error.response = {
         data: {
           success: false,

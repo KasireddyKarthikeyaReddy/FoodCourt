@@ -10,14 +10,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-*.local
 
-# Environment variables (contain API URLs and credentials)
+# Local-only env files (contain secrets, never commit)
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+
+# NOTE: .env.production is intentionally NOT ignored.
+# It contains VITE_API_URL and is committed so Vercel reads it at build time.
+# It contains NO secrets — only the public Render API URL.
 
 # Editor directories and files
 .vscode/*
