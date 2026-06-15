@@ -15,7 +15,7 @@ import axios from 'axios';
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: { 'Content-Type': 'application/json' },
-  timeout: 15000, // 15-second timeout — prevents infinite "Sending OTP..." hang
+  timeout: 60000, // 15-second timeout — prevents infinite "Sending OTP..." hang
 });
 
 // ── Request interceptor: attach JWT if present ──────────────────────────────
