@@ -1,26 +1,91 @@
 const nodemailer = require('nodemailer');
 
-// Create reusable transporter
-const createTransporter = () => {
-  return nodemailer.createTransport({
-    service: process.env.EMAIL_SERVICE || 'gmail',
+/**
+ * FoodCourt Email Service
+ * -----------------------
+ * Uses a singleton Nodemailer transporter for efficiency.
+ * Validates configuration at module load time so misconfigured
+ * credentials are caught immediately on server startup rather
+ * than silently failing at the moment an OTP is requested.
+ *
+ * Gmail Setup:
+ *  1. Enable 2-Step Verification on your Google Account
+ *  2. Go to: Google Account → Security → App Passwords
+ *  3. Create an App Password for "Mail" / "Other"
+ *  4. Paste the 16-char password (no spaces) into EMAIL_PASS in .env
+ */
+
+// ── Validate required env vars early ─────────────────────────────────────────
+const EMAIL_USER    = process.env.EMAIL_USER;
+const EMAIL_PASS    = process.env.EMAIL_PASS;
+const EMAIL_SERVICE = process.env.EMAIL_SERVICE || 'gmail';
+
+if (!EMAIL_USER || !EMAIL_PASS) {
+  console.error('❌ [Email] EMAIL_USER or EMAIL_PASS is not set in environment variables.');
+  console.error('   OTP emails will NOT be delivered until these are configured.');
+}
+
+// ── Singleton transporter ─────────────────────────────────────────────────────
+let _transporter = null;
+
+const getTransporter = () => {
+  if (_transporter) return _transporter;
+
+  _transporter = nodemailer.createTransport({
+    service: EMAIL_SERVICE,
     auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,   // Use App Password for Gmail
+      user: EMAIL_USER,
+      pass: EMAIL_PASS,
+    },
+    // Needed on some Node/nodemailer versions to prevent TLS handshake failures
+    tls: {
+      rejectUnauthorized: false,
     },
   });
+
+  return _transporter;
 };
 
 /**
- * Send OTP email
- * @param {string} toEmail  - Recipient email
- * @param {string} otp      - 6-digit OTP
- * @param {string} name     - Recipient name (optional)
+ * Verify SMTP connection on startup.
+ * Called from server.js. Logs result but does NOT crash the server
+ * if email is misconfigured — auth routes will return a 500 instead.
+ */
+const verifyEmailConfig = async () => {
+  if (!EMAIL_USER || !EMAIL_PASS) {
+    console.warn('⚠️  [Email] Skipping SMTP verification — credentials not set.');
+    return false;
+  }
+  try {
+    const transporter = getTransporter();
+    await transporter.verify();
+    console.log(`✅ [Email] SMTP connection verified. Sending as: ${EMAIL_USER}`);
+    return true;
+  } catch (err) {
+    console.error('❌ [Email] SMTP verification FAILED:', err.message);
+    console.error('   Common causes:');
+    console.error('   • Gmail App Password is wrong or expired (generate a new one)');
+    console.error('   • 2-Step Verification is not enabled on the Google Account');
+    console.error('   • EMAIL_USER / EMAIL_PASS env vars not loaded (check .env)');
+    // Reset singleton so next call retries fresh
+    _transporter = null;
+    return false;
+  }
+};
+
+/**
+ * Send OTP email to a recipient.
+ * @param {string} toEmail  - Recipient email address
+ * @param {string} otp      - 6-digit OTP string
+ * @param {string} name     - Recipient's name (used in greeting)
  */
 const sendOTPEmail = async (toEmail, otp, name = 'there') => {
-  const transporter = createTransporter();
+  if (!EMAIL_USER || !EMAIL_PASS) {
+    throw new Error('Email service is not configured. Please set EMAIL_USER and EMAIL_PASS.');
+  }
 
-  const expiryMins = 5;
+  const transporter = getTransporter();
+  const expiryMins  = 5;
 
   const htmlBody = `
     <!DOCTYPE html>
@@ -78,13 +143,28 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
     </html>
   `;
 
-  await transporter.sendMail({
-    from: `"FoodCourt" <${process.env.EMAIL_USER}>`,
-    to: toEmail,
-    subject: `${otp} is your FoodCourt verification code`,
-    html: htmlBody,
-    text: `Your FoodCourt OTP is: ${otp}\nThis code expires in ${expiryMins} minutes.\nDo not share this code with anyone.`,
-  });
+  console.log(`[Email] Sending OTP to ${toEmail}...`);
+
+  try {
+    const info = await transporter.sendMail({
+      from: `"FoodCourt" <${EMAIL_USER}>`,
+      to: toEmail,
+      subject: `${otp} is your FoodCourt verification code`,
+      html: htmlBody,
+      text: `Your FoodCourt OTP is: ${otp}\nThis code expires in ${expiryMins} minutes.\nDo not share this code with anyone.`,
+    });
+
+    console.log(`✅ [Email] OTP sent successfully to ${toEmail}. Message ID: ${info.messageId}`);
+    return info;
+  } catch (err) {
+    // Reset transporter singleton on auth failure so next request retries fresh
+    if (err.code === 'EAUTH' || err.responseCode === 535) {
+      console.error('❌ [Email] Authentication failed — resetting transporter. Check EMAIL_PASS.');
+      _transporter = null;
+    }
+    console.error(`❌ [Email] Failed to send OTP to ${toEmail}:`, err.message);
+    throw err; // Re-throw so the route handler catches it and returns 500
+  }
 };
 
-module.exports = { sendOTPEmail };
+module.exports = { sendOTPEmail, verifyEmailConfig };
