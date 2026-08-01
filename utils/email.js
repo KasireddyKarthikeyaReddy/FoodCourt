@@ -1,91 +1,82 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 /**
- * FoodCourt Email Service
- * -----------------------
- * Uses a singleton Nodemailer transporter for efficiency.
- * Validates configuration at module load time so misconfigured
- * credentials are caught immediately on server startup rather
- * than silently failing at the moment an OTP is requested.
+ * FoodCourt Email Service — powered by Resend
+ * -------------------------------------------
+ * Uses Resend's HTTP API instead of SMTP.
  *
- * Gmail Setup:
- *  1. Enable 2-Step Verification on your Google Account
- *  2. Go to: Google Account → Security → App Passwords
- *  3. Create an App Password for "Mail" / "Other"
- *  4. Paste the 16-char password (no spaces) into EMAIL_PASS in .env
+ * WHY Resend instead of Nodemailer/Gmail SMTP:
+ *   Cloud platforms (Render, Railway, Heroku free tier) block outbound
+ *   SMTP ports (465, 587). Nodemailer hangs forever trying to connect,
+ *   causing the send-otp endpoint to time out.
+ *   Resend uses HTTPS (port 443) — never blocked — and delivers reliably.
+ *
+ * Setup (one-time):
+ *   1. Create free account at https://resend.com  (3,000 emails/month free)
+ *   2. Go to API Keys → Create API Key → copy it
+ *   3. Add to .env:  RESEND_API_KEY=re_xxxxxxxxxxxx
+ *   4. Add to Render Environment Variables: RESEND_API_KEY=re_xxxxxxxxxxxx
+ *
+ * From address:
+ *   Free plan (no verified domain) → must use:  onboarding@resend.dev
+ *   With verified domain           → use:        noreply@yourdomain.com
  */
 
-// ── Validate required env vars early ─────────────────────────────────────────
-const EMAIL_USER    = process.env.EMAIL_USER;
-const EMAIL_PASS    = process.env.EMAIL_PASS;
-const EMAIL_SERVICE = process.env.EMAIL_SERVICE || 'gmail';
+// ── Validate env vars ─────────────────────────────────────────────────────────
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const EMAIL_FROM     = process.env.EMAIL_FROM || 'FoodCourt <onboarding@resend.dev>';
 
-if (!EMAIL_USER || !EMAIL_PASS) {
-  console.error('❌ [Email] EMAIL_USER or EMAIL_PASS is not set in environment variables.');
-  console.error('   OTP emails will NOT be delivered until these are configured.');
+if (!RESEND_API_KEY) {
+  console.error('❌ [Email] RESEND_API_KEY is not set. OTP emails will NOT be delivered.');
+  console.error('   Get a free key at: https://resend.com/api-keys');
 }
 
-// ── Singleton transporter ─────────────────────────────────────────────────────
-let _transporter = null;
+// ── Singleton Resend client ───────────────────────────────────────────────────
+let _resend = null;
 
-const getTransporter = () => {
-  if (_transporter) return _transporter;
-
-  _transporter = nodemailer.createTransport({
-    service: EMAIL_SERVICE,
-    auth: {
-      user: EMAIL_USER,
-      pass: EMAIL_PASS,
-    },
-    // Needed on some Node/nodemailer versions to prevent TLS handshake failures
-    tls: {
-      rejectUnauthorized: false,
-    },
-  });
-
-  return _transporter;
+const getResend = () => {
+  if (!_resend && RESEND_API_KEY) {
+    _resend = new Resend(RESEND_API_KEY);
+  }
+  return _resend;
 };
 
 /**
- * Verify SMTP connection on startup.
- * Called from server.js. Logs result but does NOT crash the server
- * if email is misconfigured — auth routes will return a 500 instead.
+ * Verify Resend configuration on startup.
+ * Logs result clearly — does NOT crash the server.
  */
 const verifyEmailConfig = async () => {
-  if (!EMAIL_USER || !EMAIL_PASS) {
-    console.warn('⚠️  [Email] Skipping SMTP verification — credentials not set.');
+  if (!RESEND_API_KEY) {
+    console.warn('⚠️  [Email] Skipping verification — RESEND_API_KEY not set.');
     return false;
   }
   try {
-    const transporter = getTransporter();
-    await transporter.verify();
-    console.log(`✅ [Email] SMTP connection verified. Sending as: ${EMAIL_USER}`);
+    const resend = getResend();
+    // Verify by listing domains (lightweight API call)
+    const { data, error } = await resend.domains.list();
+    if (error) throw new Error(error.message);
+    console.log(`✅ [Email] Resend API connected. FROM: ${EMAIL_FROM}`);
     return true;
   } catch (err) {
-    console.error('❌ [Email] SMTP verification FAILED:', err.message);
-    console.error('   Common causes:');
-    console.error('   • Gmail App Password is wrong or expired (generate a new one)');
-    console.error('   • 2-Step Verification is not enabled on the Google Account');
-    console.error('   • EMAIL_USER / EMAIL_PASS env vars not loaded (check .env)');
-    // Reset singleton so next call retries fresh
-    _transporter = null;
+    console.error('❌ [Email] Resend verification FAILED:', err.message);
+    console.error('   Check RESEND_API_KEY is correct at https://resend.com/api-keys');
     return false;
   }
 };
 
 /**
- * Send OTP email to a recipient.
+ * Send OTP email via Resend.
  * @param {string} toEmail  - Recipient email address
  * @param {string} otp      - 6-digit OTP string
  * @param {string} name     - Recipient's name (used in greeting)
  */
 const sendOTPEmail = async (toEmail, otp, name = 'there') => {
-  if (!EMAIL_USER || !EMAIL_PASS) {
-    throw new Error('Email service is not configured. Please set EMAIL_USER and EMAIL_PASS.');
+  if (!RESEND_API_KEY) {
+    throw new Error('Email service is not configured. Please set RESEND_API_KEY.');
   }
 
-  const transporter = getTransporter();
-  const expiryMins  = 5;
+  const resend    = getResend();
+  const expiryMins = 5;
 
   const htmlBody = `
     <!DOCTYPE html>
@@ -109,7 +100,7 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
         <div style="padding:40px;">
           <p style="color:#a0a0c0;margin:0 0 8px;font-size:1rem;">Hi <strong style="color:#f0f0ff;">${name}</strong>,</p>
           <p style="color:#a0a0c0;margin:0 0 32px;font-size:0.95rem;line-height:1.6;">
-            Use the OTP below to verify your email and complete your FoodCourt registration. 
+            Use the OTP below to verify your email and complete your FoodCourt registration.
             This code expires in <strong style="color:#ff6b35;">${expiryMins} minutes</strong>.
           </p>
 
@@ -121,13 +112,13 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
 
           <div style="background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.2);border-radius:10px;padding:14px 16px;margin-bottom:28px;">
             <p style="color:#ffd166;margin:0;font-size:0.82rem;line-height:1.5;">
-              ⚠️ <strong>Security notice:</strong> Never share this OTP with anyone. 
+              ⚠️ <strong>Security notice:</strong> Never share this OTP with anyone.
               FoodCourt will never ask for your OTP via phone or chat.
             </p>
           </div>
 
           <p style="color:#606080;font-size:0.82rem;margin:0;">
-            If you didn't request this, you can safely ignore this email. 
+            If you didn't request this, you can safely ignore this email.
             Your account won't be created without verification.
           </p>
         </div>
@@ -143,28 +134,23 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
     </html>
   `;
 
-  console.log(`[Email] Sending OTP to ${toEmail}...`);
+  console.log(`[Email] Sending OTP to ${toEmail} via Resend...`);
 
-  try {
-    const info = await transporter.sendMail({
-      from: `"FoodCourt" <${EMAIL_USER}>`,
-      to: toEmail,
-      subject: `${otp} is your FoodCourt verification code`,
-      html: htmlBody,
-      text: `Your FoodCourt OTP is: ${otp}\nThis code expires in ${expiryMins} minutes.\nDo not share this code with anyone.`,
-    });
+  const { data, error } = await resend.emails.send({
+    from:    EMAIL_FROM,
+    to:      toEmail,
+    subject: `${otp} is your FoodCourt verification code`,
+    html:    htmlBody,
+    text:    `Your FoodCourt OTP is: ${otp}\nExpires in ${expiryMins} minutes. Do not share this code.`,
+  });
 
-    console.log(`✅ [Email] OTP sent successfully to ${toEmail}. Message ID: ${info.messageId}`);
-    return info;
-  } catch (err) {
-    // Reset transporter singleton on auth failure so next request retries fresh
-    if (err.code === 'EAUTH' || err.responseCode === 535) {
-      console.error('❌ [Email] Authentication failed — resetting transporter. Check EMAIL_PASS.');
-      _transporter = null;
-    }
-    console.error(`❌ [Email] Failed to send OTP to ${toEmail}:`, err.message);
-    throw err; // Re-throw so the route handler catches it and returns 500
+  if (error) {
+    console.error(`❌ [Email] Resend error for ${toEmail}:`, error.message || error);
+    throw new Error(error.message || 'Email delivery failed');
   }
+
+  console.log(`✅ [Email] OTP sent to ${toEmail}. Resend ID: ${data?.id}`);
+  return data;
 };
 
 module.exports = { sendOTPEmail, verifyEmailConfig };

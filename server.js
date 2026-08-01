@@ -75,7 +75,7 @@ app.get('/api/health', (req, res) =>
     success: true,
     message: '🍕 FoodCourt API is running!',
     env: process.env.NODE_ENV,
-    emailConfigured: !!(process.env.EMAIL_USER && process.env.EMAIL_PASS),
+    emailConfigured: !!(process.env.RESEND_API_KEY),
     timestamp: new Date().toISOString(),
   })
 );
