@@ -75,7 +75,7 @@ app.get('/api/health', (req, res) =>
     success: true,
     message: '🍕 FoodCourt API is running!',
     env: process.env.NODE_ENV,
-    emailConfigured: !!(process.env.RESEND_API_KEY),
+    emailConfigured: !!(process.env.EMAIL_USER && process.env.EMAIL_PASS),
     timestamp: new Date().toISOString(),
   })
 );
@@ -96,7 +96,7 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`🚀 FoodCourt API running on http://localhost:${PORT}`);
   console.log(`   NODE_ENV  : ${process.env.NODE_ENV || 'development'}`);
-  console.log(`   Email     : ${process.env.RESEND_API_KEY ? '✅ Resend configured' : '⚠️  RESEND_API_KEY not set'}`);
+  console.log(`   Email     : ${process.env.EMAIL_USER || '⚠️  NOT SET'}`);
 
   console.log(`   MongoDB   : ${process.env.MONGO_URI ? '✅ configured' : '❌ NOT SET'}`);
 });
