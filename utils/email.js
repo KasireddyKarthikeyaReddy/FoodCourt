@@ -50,18 +50,14 @@ const verifyEmailConfig = async () => {
     console.warn('⚠️  [Email] Skipping verification — RESEND_API_KEY not set.');
     return false;
   }
-  try {
-    const resend = getResend();
-    // Verify by listing domains (lightweight API call)
-    const { data, error } = await resend.domains.list();
-    if (error) throw new Error(error.message);
-    console.log(`✅ [Email] Resend API connected. FROM: ${EMAIL_FROM}`);
+  // A "Sending access" key can only call /emails — not /domains.
+  // Just validate the key format (re_xxxx) to avoid a false startup error.
+  if (RESEND_API_KEY.startsWith('re_')) {
+    console.log(`✅ [Email] Resend configured. Sending access key ready. FROM: ${EMAIL_FROM}`);
     return true;
-  } catch (err) {
-    console.error('❌ [Email] Resend verification FAILED:', err.message);
-    console.error('   Check RESEND_API_KEY is correct at https://resend.com/api-keys');
-    return false;
   }
+  console.error('❌ [Email] RESEND_API_KEY format invalid — must start with re_');
+  return false;
 };
 
 /**

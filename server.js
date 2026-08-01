@@ -96,6 +96,7 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`🚀 FoodCourt API running on http://localhost:${PORT}`);
   console.log(`   NODE_ENV  : ${process.env.NODE_ENV || 'development'}`);
-  console.log(`   Email     : ${process.env.EMAIL_USER || '⚠️  NOT SET'}`);
+  console.log(`   Email     : ${process.env.RESEND_API_KEY ? '✅ Resend configured' : '⚠️  RESEND_API_KEY not set'}`);
+
   console.log(`   MongoDB   : ${process.env.MONGO_URI ? '✅ configured' : '❌ NOT SET'}`);
 });
