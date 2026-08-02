@@ -1,76 +1,60 @@
-const nodemailer = require('nodemailer');
+const axios = require('axios');
 
 /**
- * FoodCourt Email Service — Gmail SMTP via Nodemailer
- * ---------------------------------------------------
- * Uses Gmail App Password for SMTP authentication.
- * Works on Render (outbound SMTP ports are NOT blocked).
+ * FoodCourt Email Service — Brevo (Sendinblue) HTTP API
+ * ------------------------------------------------------
+ * WHY Brevo instead of Gmail SMTP or Resend:
+ *   - Gmail SMTP (port 587/465): BLOCKED by Render's network
+ *   - Resend free plan: can only send to account owner's email (no other recipients)
+ *   - Brevo: uses HTTPS (port 443, never blocked), sends to ANY recipient,
+ *     free 300 emails/day, only requires sender email verification (not domain)
  *
- * Required env vars:
- *   EMAIL_USER  — Gmail address  e.g. yourname@gmail.com
- *   EMAIL_PASS  — Gmail App Password (16 chars, no spaces)
- *                 Generate at: https://myaccount.google.com/apppasswords
+ * One-time setup (5 min):
+ *   1. Sign up free at https://app.brevo.com
+ *   2. Settings → Senders & IP → Add Sender → karthikeyaikreddy2003@gmail.com
+ *   3. Click verification link sent to that Gmail
+ *   4. Settings → API Keys → Generate a New API Key → copy it
+ *   5. Add to Render env:  BREVO_API_KEY=xkeysib-xxxxxxxxxxxx
+ *   6. Add to Render env:  EMAIL_FROM_NAME=FoodCourt
+ *   7. Add to Render env:  EMAIL_FROM=karthikeyaikreddy2003@gmail.com
  */
 
-const EMAIL_USER = process.env.EMAIL_USER;
-const EMAIL_PASS = process.env.EMAIL_PASS;
+const BREVO_API_KEY  = process.env.BREVO_API_KEY;
+const EMAIL_FROM     = process.env.EMAIL_FROM || 'karthikeyaikreddy2003@gmail.com';
+const EMAIL_FROM_NAME = process.env.EMAIL_FROM_NAME || 'FoodCourt';
 
-if (!EMAIL_USER || !EMAIL_PASS) {
-  console.error('❌ [Email] EMAIL_USER or EMAIL_PASS not set. OTP emails will fail.');
+const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+
+if (!BREVO_API_KEY) {
+  console.error('❌ [Email] BREVO_API_KEY is not set. OTP emails will NOT be delivered.');
+  console.error('   Get a free key at: https://app.brevo.com → Settings → API Keys');
 }
 
-// ── Singleton transporter ─────────────────────────────────────────────────────
-let _transporter = null;
-
-const getTransporter = () => {
-  if (!_transporter) {
-    _transporter = nodemailer.createTransport({
-      host:   'smtp.gmail.com',
-      port:   587,
-      secure: false,       // STARTTLS
-      requireTLS: true,
-      auth: {
-        user: EMAIL_USER,
-        pass: EMAIL_PASS,
-      },
-      connectionTimeout: 30000,  // 30s to establish TCP connection
-      greetingTimeout:   15000,  // 15s for SMTP greeting
-      socketTimeout:     30000,  // 30s socket inactivity
-      tls: { rejectUnauthorized: false },
-    });
-  }
-  return _transporter;
-};
-
 /**
- * Verify SMTP connection on startup.
- * Logs clearly — does NOT crash the server.
+ * Verify Brevo config on startup.
  */
 const verifyEmailConfig = async () => {
-  if (!EMAIL_USER || !EMAIL_PASS) {
-    console.warn('⚠️  [Email] Skipping SMTP verification — credentials not set.');
+  if (!BREVO_API_KEY) {
+    console.warn('⚠️  [Email] Skipping verification — BREVO_API_KEY not set.');
     return false;
   }
-  try {
-    await getTransporter().verify();
-    console.log(`✅ [Email] SMTP verified. Sending as: ${EMAIL_USER}`);
+  if (BREVO_API_KEY.startsWith('xkeysib-') || BREVO_API_KEY.length > 20) {
+    console.log(`✅ [Email] Brevo configured. Sending as: ${EMAIL_FROM_NAME} <${EMAIL_FROM}>`);
     return true;
-  } catch (err) {
-    console.error('❌ [Email] SMTP verification FAILED:', err.message);
-    _transporter = null; // reset so next attempt retries
-    return false;
   }
+  console.error('❌ [Email] BREVO_API_KEY format looks invalid.');
+  return false;
 };
 
 /**
- * Send OTP email via Gmail SMTP.
+ * Send OTP email via Brevo HTTP API.
  * @param {string} toEmail - Recipient email
  * @param {string} otp     - 6-digit OTP
  * @param {string} name    - Recipient name
  */
 const sendOTPEmail = async (toEmail, otp, name = 'there') => {
-  if (!EMAIL_USER || !EMAIL_PASS) {
-    throw new Error('Email service is not configured. Set EMAIL_USER and EMAIL_PASS.');
+  if (!BREVO_API_KEY) {
+    throw new Error('Email service is not configured. Set BREVO_API_KEY in environment variables.');
   }
 
   const expiryMins = 5;
@@ -92,7 +76,7 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
         <div style="padding:40px;">
           <p style="color:#a0a0c0;margin:0 0 8px;font-size:1rem;">Hi <strong style="color:#f0f0ff;">${name}</strong>,</p>
           <p style="color:#a0a0c0;margin:0 0 32px;font-size:0.95rem;line-height:1.6;">
-            Use the OTP below to verify your email and complete registration.
+            Use the OTP below to verify your email and complete your FoodCourt registration.
             This code expires in <strong style="color:#ff6b35;">${expiryMins} minutes</strong>.
           </p>
           <div style="background:#0f0f1a;border:2px solid rgba(255,107,53,0.3);border-radius:16px;padding:28px;text-align:center;margin-bottom:32px;">
@@ -114,18 +98,29 @@ const sendOTPEmail = async (toEmail, otp, name = 'there') => {
     </html>
   `;
 
-  console.log(`[Email] Sending OTP to ${toEmail} via Gmail SMTP...`);
+  console.log(`[Email] Sending OTP to ${toEmail} via Brevo...`);
 
-  const info = await getTransporter().sendMail({
-    from:    `"FoodCourt" <${EMAIL_USER}>`,
-    to:      toEmail,
-    subject: `${otp} is your FoodCourt verification code`,
-    text:    `Your FoodCourt OTP is: ${otp}\nExpires in ${expiryMins} minutes. Do not share this code.`,
-    html:    htmlBody,
-  });
+  const response = await axios.post(
+    BREVO_SEND_URL,
+    {
+      sender:      { name: EMAIL_FROM_NAME, email: EMAIL_FROM },
+      to:          [{ email: toEmail, name }],
+      subject:     `${otp} is your FoodCourt verification code`,
+      htmlContent: htmlBody,
+      textContent: `Your FoodCourt OTP is: ${otp}\nExpires in ${expiryMins} minutes. Do not share this code.`,
+    },
+    {
+      headers: {
+        'api-key':      BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        'Accept':       'application/json',
+      },
+      timeout: 15000, // 15s HTTP timeout
+    }
+  );
 
-  console.log(`✅ [Email] OTP sent to ${toEmail}. Message ID: ${info.messageId}`);
-  return info;
+  console.log(`✅ [Email] OTP sent to ${toEmail}. Brevo messageId: ${response.data?.messageId}`);
+  return response.data;
 };
 
 module.exports = { sendOTPEmail, verifyEmailConfig };
